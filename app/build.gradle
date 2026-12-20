@@ -1,0 +1,32 @@
+plugins { alias(libs.plugins.application); alias(libs.plugins.kotlinAndroid) }
+
+android {
+    kotlinOptions { jvmTarget = "1.8" }
+    namespace 'io.github.june2358.seekerbattery'
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+    buildFeatures { buildConfig = true }
+    packaging {
+        dex.useLegacyPackaging = !project.hasProperty("uncompressedDex")
+        resources.excludes += ['META-INF/versions/*/OSGI-INF/MANIFEST.MF', 'META-INF/DEPENDENCIES']
+        jniLibs.useLegacyPackaging = true
+    }
+    defaultConfig {
+        applicationId 'io.github.june2358.seekerbattery'
+        minSdk 35
+        ndk { abiFilters 'arm64-v8a' }
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+}
+dependencies {
+    implementation libs.adb
+    implementation libs.pkix
+    implementation libs.bcutil
+    implementation libs.conscrypt
+    implementation libs.annotation
+    implementation libs.spake
+    implementation libs.bcprov
+    testImplementation libs.junit
+}

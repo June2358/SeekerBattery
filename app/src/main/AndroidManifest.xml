@@ -1,0 +1,37 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+ xmlns:tools="http://schemas.android.com/tools">
+ <!-- Exclude compatibility permissions inferred from legacy AAR manifests. -->
+ <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove"/>
+ <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
+ <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <!-- Explicit one-time ADB grant on Seeker. Check canControlCharge before writing. -->
+ <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+ <uses-permission android:name="android.permission.WAKE_LOCK"/>
+ <application android:name=".SeekerBattery" android:label="Seeker Battery" android:theme="@style/GuardTheme" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false">
+  <service android:name="io.github.june2358.seekerbattery.adbsetup.PairService" android:process=":pair" android:exported="false" android:foregroundServiceType="shortService"/>
+  <activity android:name="io.github.june2358.seekerbattery.adbsetup.SetupActivity" android:exported="false" android:process=":setup" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:windowSoftInputMode="adjustResize"/>
+  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+  </activity>
+  <service android:name=".Guard" android:directBootAware="true" android:exported="false" android:foregroundServiceType="specialUse">
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled Seeker charge cap. Respond to battery level, restore charging immediately on cable removal and verify battery current."/>
+  </service>
+  <receiver android:name=".Boot" android:exported="false" android:directBootAware="true">
+   <intent-filter>
+    <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+   </intent-filter>
+  </receiver>
+  <service android:name=".ProtectTile" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/protect" android:label="배터리 보호">
+   <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+   <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true"/>
+  </service>
+ </application>
+</manifest>

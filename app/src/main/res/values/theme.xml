@@ -1,0 +1,9 @@
+<resources><style name="GuardTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+<item name="android:actionOverflowMenuStyle">@style/GuardOverflow</item>
+<item name="android:windowBackground">#F2F2F5</item><item name="android:fontFamily">sans</item>
+<item name="android:colorAccent">#185DD1</item><item name="android:windowLightStatusBar">true</item>
+<item name="android:windowLightNavigationBar">true</item></style>
+<style name="GuardOverflow" parent="android:style/Widget.Material.PopupMenu.Overflow">
+    <item name="android:popupExitTransition">@android:transition/no_transition</item>
+</style>
+</resources>

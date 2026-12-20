@@ -1,0 +1,21 @@
+[versions]
+kotlin = "2.0.21"
+agp = "8.7.3"
+libadb = { strictly = "3.1.1" }
+spake = { strictly = "2.2.1" }
+bcprov = { strictly = "1.81" }
+annotation = { strictly = "1.9.1" }
+
+[libraries]
+pkix = { module = "org.bouncycastle:bcpkix-jdk15to18", version.ref = "bcprov" }
+bcutil = { module = "org.bouncycastle:bcutil-jdk15to18", version.ref = "bcprov" }
+conscrypt = { module = "org.conscrypt:conscrypt-android", version = { strictly = "2.5.3" } }
+adb = { module = "com.github.MuntashirAkon:libadb-android", version.ref = "libadb" }
+spake = { module = "com.github.MuntashirAkon.spake2-java:spake2-android", version.ref = "spake" }
+bcprov = { module = "org.bouncycastle:bcprov-jdk15to18", version.ref = "bcprov" }
+annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+junit = { module = "junit:junit", version = "4.13.2" }
+
+[plugins]
+application = { id = "com.android.application", version.ref = "agp" }
+kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
