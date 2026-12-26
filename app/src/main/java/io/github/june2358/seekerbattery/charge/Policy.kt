@@ -68,8 +68,8 @@ internal class Policy {
         val charging = battery.charging(ua)
         // Editing a limit on the same cable must not restart an ongoing safety check.
         if (cap != target && battery.plug == cable && battery.canPause && !failed) {
-            val keepHold = holding && key == 1 && level >= cap
-            val keepCharge = !holding && key == 0 && target > 0 && cap > 0 && (level < cap || charging)
+            val keepHold = holding && key == STOP_CHARGING && level >= cap
+            val keepCharge = !holding && key == ALLOW_CHARGING && target > 0 && cap > 0 && (level < cap || charging)
             if (keepHold || keepCharge) target = cap
         }
         status = when {
@@ -83,7 +83,7 @@ internal class Policy {
             }
             failed -> Status.FALLBACK
             holding -> verify(now, battery, ua, key, gap)
-            key != 0 -> {
+            key != ALLOW_CHARGING -> {
                 since = now
                 Status.RESTORE
             }
@@ -96,7 +96,7 @@ internal class Policy {
             now - since > 45 -> Status.SLOW
             else -> Status.CHECKING
         }
-        return if (holding) 1 else 0
+        return if (holding) STOP_CHARGING else ALLOW_CHARGING
     }
 
     private fun verify(now: Long, battery: BatterySample, ua: Int, key: Int, gap: Int): Status {
@@ -106,7 +106,7 @@ internal class Policy {
             retries = 0
             return Status.RESUME
         }
-        val suspect = key != 1 || (ua != UNKNOWN_CURRENT && ua !in -100_000..100_000)
+        val suspect = key != STOP_CHARGING || (ua != UNKNOWN_CURRENT && ua !in -100_000..100_000)
         if (!suspect || now - since < VERIFY_SECONDS) {
             badSince = -1
             return if (battery.stable(ua)) Status.STABLE else Status.STOP

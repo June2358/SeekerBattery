@@ -7,12 +7,12 @@ import io.github.june2358.seekerbattery.charge.*
 internal fun MainActivity.diagnostics() {
     val guard = protection.service
     val recovery = "앱을 강제 종료하거나 삭제하기 전에\n배터리 보호를 꺼 주세요.\n\n충전이 재개되지 않으면 ADB 셸에서\n아래 명령을 실행하세요."
-    val command = "settings put global set_stop_charge 0"
+    val command = "settings put global set_stop_charge $ALLOW_CHARGING"
     val version = BuildConfig.VERSION_NAME
     val androidVersion = Build.VERSION.RELEASE
     val allowed = canControlCharge
     val report = guard?.report()
-    val history = guard?.log?.entries
+    val history = guard?.history
     val raw = protection.device.raw()
     fun copyReport() = buildString {
         appendLine("Seeker Battery $version · Android $androidVersion")

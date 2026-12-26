@@ -1,6 +1,6 @@
 [versions]
-kotlin = "2.0.21"
-agp = "8.7.3"
+kotlin = "2.3.21"
+agp = "8.13.2"
 libadb = { strictly = "3.1.1" }
 spake = { strictly = "2.2.1" }
 bcprov = { strictly = "1.81" }

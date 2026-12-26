@@ -21,11 +21,11 @@ internal data class HomeState(
     private val running get() = phase != null
     val on get() = enabled || running
     val canChoose get() = enabled && allowed
-    private val leftover get() = !on && key == 1
+    private val leftover get() = !on && key == STOP_CHARGING
 
-    val needsFix get() = allowed && (error.isNotEmpty() || (!running && (on || key == 1)))
+    val needsFix get() = allowed && (error.isNotEmpty() || (!running && (enabled || key == STOP_CHARGING)))
 
-    val bypass get() = phase?.holds == true && key == 1 && battery.plug > 0 && battery.stable(ua)
+    val bypass get() = phase?.holds == true && key == STOP_CHARGING && battery.plug > 0 && battery.stable(ua)
 
     val warning get() = phase == FALLBACK || leftover
 
@@ -59,8 +59,8 @@ internal data class HomeState(
 
     val volts get() = if (battery.mv <= 0) "—" else "%.3f V".format(Locale.US, battery.mv / 1000.0)
 
-    val temperature get() = if (battery.percent < 0 || battery.temp == null) "—"
-        else "%.1f °C".format(Locale.US, battery.temp / 10.0)
+    val temperatureTenths get() = if (battery.percent < 0) null else battery.temp
+    val temperature get() = temperatureTenths?.let { "%.1f °C".format(Locale.US, it / 10.0) } ?: "—"
 
     val watts
         get(): String {

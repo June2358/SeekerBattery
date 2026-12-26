@@ -43,7 +43,7 @@ internal class Protection(private val app: Application) : SharedPreferences.OnSh
         try {
             app.startForegroundService(intent)
         } catch (_: RuntimeException) {
-            device.write(0)
+            device.write(ALLOW_CHARGING)
             prefs.edit().putString("error", "자동 시작 실패 · 앱에서 다시 켜세요").apply()
         }
     }
@@ -81,8 +81,11 @@ internal class Protection(private val app: Application) : SharedPreferences.OnSh
     }
 
     fun recover() {
-        if (!device.write(0)) prefs.edit().putString("error", "충전 복구 실패 · 권한을 확인하세요").apply()
-        else if (manualPending) prefs.edit().remove("manualPending").apply()
+        if (!device.write(ALLOW_CHARGING)) {
+            prefs.edit().putString("error", "충전 복구 실패 · 권한을 확인하세요").apply()
+        } else if (manualPending) {
+            prefs.edit().remove("manualPending").apply()
+        }
     }
 
     fun restore(delete: Boolean): Boolean {

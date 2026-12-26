@@ -47,10 +47,14 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
     val slider = LimitSlider(this)
     box.addView(slider, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(2) })
 
+    fun showMode(profile: Profile) {
+        box.check(if (profile.basic) basic.id else maximum.id)
+    }
+
     fun choose(useBasic: Boolean, index: Int = protection.profile.slot) {
         val profile = protection.profile
         if (!protection.enabled || !canControlCharge) {
-            box.check(if (profile.basic) basic.id else maximum.id)
+            showMode(profile)
             slider.progress = profile.slot
             return
         }
@@ -58,8 +62,8 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
         protection.select(useBasic, profile.stops[index])
     }
 
-    basic.setOnClickListener { choose(true) }
-    maximum.setOnClickListener { choose(false) }
+    basic.setOnClickListener { choose(useBasic = true) }
+    maximum.setOnClickListener { choose(useBasic = false) }
 
     fun preview(index: Int) {
         val profile = protection.profile
@@ -71,6 +75,7 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
         slider.stateDescription = "$value%"
         slider.invalidate()
     }
+
     slider.setOnSeekBarChangeListener(
         object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(bar: SeekBar) {
@@ -80,14 +85,15 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
             override fun onProgressChanged(bar: SeekBar, index: Int, user: Boolean) {
                 if (!user || !bar.isEnabled) return
                 preview(index)
-                if (!dragging) choose(false, index)
+                if (!dragging) choose(useBasic = false, index = index)
             }
 
             override fun onStopTrackingTouch(bar: SeekBar) {
                 if (!dragging) return
                 dragging = false
-                if (bar.isEnabled && bar.progress != protection.profile.slot)
-                    choose(false, bar.progress)
+                if (bar.isEnabled && bar.progress != protection.profile.slot) {
+                    choose(useBasic = false, index = bar.progress)
+                }
             }
         }
     )
@@ -96,7 +102,7 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
         val profile = state.profile
         slider.levels = profile.stops
         if (!enabled) dragging = false
-        box.check(if (profile.basic) basic.id else maximum.id)
+        showMode(profile)
         basic.isEnabled = enabled
         maximum.isEnabled = enabled
         box.alpha = if (enabled) 1f else 0.4f

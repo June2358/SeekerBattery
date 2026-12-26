@@ -62,12 +62,13 @@ internal class PairNotices(private val service: PairService) {
         if (invalid) manager.notify(REPLY, notice) else service.startForeground(REPLY, notice)
     }
 
-    fun finish(success: Boolean, error: String) {
+    fun finish(error: String?) {
+        val success = error == null
         val open = service.packageManager.getLaunchIntentForPackage(service.packageName)
         if (success) open?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT
         val title = if (success) "배터리 보호 설정 완료" else "설정 확인 필요"
-        val body = if (success) "이제 무선 디버깅을 꺼도 됩니다. 누르면 앱으로 돌아갑니다." else error
+        val body = error ?: "이제 무선 디버깅을 꺼도 됩니다. 누르면 앱으로 돌아갑니다."
         val notice = builder(title, body, alert = success)
             .setAutoCancel(true)
             .setTimeoutAfter(30_000)
@@ -81,10 +82,13 @@ internal class PairNotices(private val service: PairService) {
         val intent = Intent(service, PairService::class.java).setAction(name).putExtra("session", token)
         if (port != null) intent.putExtra("port", port)
         val flags = if (port == null) PendingIntent.FLAG_IMMUTABLE else PendingIntent.FLAG_MUTABLE
-        val pending = PendingIntent.getService(service, port ?: 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or flags)
+        val pending = PendingIntent.getService(
+            service, port ?: 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or flags
+        )
         val action = Notification.Action.Builder(null as Icon?, label, pending)
         if (port != null) {
-            action.addRemoteInput(RemoteInput.Builder("pin").setLabel("페어링 코드 6자리").build())
+            val input = RemoteInput.Builder("pin").setLabel("페어링 코드 6자리").build()
+            action.addRemoteInput(input)
                 .setAllowGeneratedReplies(false)
                 .setAuthenticationRequired(true)
         }

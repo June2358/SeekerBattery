@@ -19,8 +19,14 @@ internal class GuardNotice(private val guard: Guard) {
     private val open = PendingIntent.getActivity(
         guard, 0, Intent(guard, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
     )
-    private var last: Pair<String, Boolean>? = null
-    private val content get() = guard.policy.message to guard.paused
+
+    private data class Content(val title: String, val message: String)
+
+    private var last: Content? = null
+    private val content get() = Content(
+        title = if (guard.paused) "이번 연결만 충전 중단" else "배터리 보호 사용 중",
+        message = guard.policy.message,
+    )
 
     fun start() {
         ensureChannel(manager)
@@ -32,13 +38,12 @@ internal class GuardNotice(private val guard: Guard) {
         if (last != next) manager.notify(ID, build(next))
     }
 
-    private fun build(next: Pair<String, Boolean>): Notification {
+    private fun build(next: Content): Notification {
         last = next
-        val (message, paused) = next
         return Notification.Builder(guard, CHANNEL)
             .setSmallIcon(R.drawable.status)
-            .setContentTitle(if (paused) "이번 연결만 충전 중단" else "배터리 보호 사용 중")
-            .setContentText(message)
+            .setContentTitle(next.title)
+            .setContentText(next.message)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setShowWhen(false)

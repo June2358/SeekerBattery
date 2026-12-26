@@ -13,58 +13,63 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 
 internal object LocalGrant {
     const val APP_ID = "io.github.june2358.seekerbattery"
+    const val GRANT_ERROR = "시스템이 권한을 허용하지 않았습니다. ADB 명령 복사를 이용하세요."
     private const val OPEN_APP = "shell:am start --activity-clear-top --activity-single-top -n $APP_ID/.MainActivity"
 
-    fun run(ctx: Context, cancelled: AtomicBoolean, port: Int, pairing: Int, code: String): String {
+    fun run(ctx: Context, cancelled: AtomicBoolean, ports: Ports, code: String): String? {
         var error = "페어링 포트와 새 코드를 확인하세요."
         try {
-            val key =
-                KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-            val name = X500Principal("CN=Seeker Battery Setup")
-            val now = System.currentTimeMillis()
-            val cert =
-                JcaX509CertificateConverter()
-                    .getCertificate(
-                        JcaX509v3CertificateBuilder(
-                                name,
-                                BigInteger.valueOf(now),
-                                Date(now - 60000),
-                                Date(now + 3600000),
-                                name,
-                                key.public,
-                            )
-                            .build(JcaContentSignerBuilder("SHA256withRSA").build(key.private))
-                    )
-            SetupSession(key.private, cert).use { client ->
-                if (cancelled.get() || !client.pairLocal(pairing, code)) return error
+            newSession().use { client ->
+                if (cancelled.get() || !client.pairLocal(ports.pair, code)) return error
                 error = "무선 디버깅 기본 화면의 연결 포트를 확인하세요."
-                if (cancelled.get() || !client.connect("127.0.0.1", port) || cancelled.get())
+                if (cancelled.get() || !client.connect("127.0.0.1", ports.connect) || cancelled.get()) {
                     return error
-                error = "시스템이 권한을 허용하지 않았습니다. ADB 명령 복사를 이용하세요."
+                }
+                error = GRANT_ERROR
                 client.openStream("shell:pm grant $APP_ID ${SetupActivity.PERM}").use {
-                    for (i in 0 until 60) {
-                        if (cancelled.get() || ctx.granted) break
-                        Thread.sleep(100)
-                    }
+                    waitUntil(attempts = 60, intervalMs = 100) { cancelled.get() || ctx.granted }
                 }
-                if (ctx is PairService && ctx.granted &&
-                    ctx.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
-                    !cancelled.get()
-                ) {
-                    // Closing the ADB connection immediately can interrupt the activity launch.
-                    client.openStream(OPEN_APP).use { launch ->
-                        for (i in 0 until 20) {
-                            if (launch.isClosed || cancelled.get()) break
-                            Thread.sleep(50)
-                        }
-                    }
-                }
+                if (!ctx.granted) return error
+                if (ctx is PairService) client.reopenApp(ctx, cancelled)
             }
         } catch (_: Exception) {
             return error
         } catch (_: LinkageError) {
             return error
         }
-        return error
+        return null
+    }
+
+    private fun newSession(): SetupSession {
+        val key = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val name = X500Principal("CN=Seeker Battery Setup")
+        val now = System.currentTimeMillis()
+        val builder = JcaX509v3CertificateBuilder(
+            name,
+            BigInteger.valueOf(now),
+            Date(now - 60_000),
+            Date(now + 3_600_000),
+            name,
+            key.public,
+        )
+        val signer = JcaContentSignerBuilder("SHA256withRSA").build(key.private)
+        val certificate = JcaX509CertificateConverter().getCertificate(builder.build(signer))
+        return SetupSession(key.private, certificate)
+    }
+
+    private fun SetupSession.reopenApp(service: PairService, cancelled: AtomicBoolean) {
+        val unlocked = service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
+        if (!unlocked || cancelled.get()) return
+        // Closing the ADB connection immediately can interrupt the activity launch.
+        openStream(OPEN_APP).use { launch ->
+            waitUntil(attempts = 20, intervalMs = 50) { launch.isClosed || cancelled.get() }
+        }
+    }
+
+    private inline fun waitUntil(attempts: Int, intervalMs: Long, done: () -> Boolean) {
+        repeat(attempts) {
+            if (done()) return
+            Thread.sleep(intervalMs)
+        }
     }
 }

@@ -6,6 +6,10 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Build
 import android.provider.Settings
 
+// Values of the Seeker set_stop_charge setting.
+internal const val ALLOW_CHARGING = 0
+internal const val STOP_CHARGING = 1
+
 internal val isSeeker get() = Build.MODEL.equals("Seeker", ignoreCase = true)
 internal val Context.canControlCharge get() = isSeeker && checkSelfPermission(WRITE_SECURE_SETTINGS) == PERMISSION_GRANTED
 
@@ -19,7 +23,7 @@ internal class ChargeDevice(private val context: Context) : ChargeSetting {
         resolver.delete(Settings.Global.getUriFor(key), null, null)
     }
 
-    override fun allow() = Settings.Global.putInt(resolver, key, 0)
+    override fun allow() = Settings.Global.putInt(resolver, key, ALLOW_CHARGING)
 
     fun raw() = try {
         read() ?: "null"
@@ -28,7 +32,7 @@ internal class ChargeDevice(private val context: Context) : ChargeSetting {
     }
 
     fun value() = try {
-        Settings.Global.getInt(resolver, key, 0)
+        Settings.Global.getInt(resolver, key, ALLOW_CHARGING)
     } catch (_: RuntimeException) {
         -1
     }
@@ -51,7 +55,8 @@ internal interface ChargeSetting {
     fun remove()
 
     fun restore(delete: Boolean): Boolean {
-        val allowed = read() == "0" || (allow() && read() == "0")
+        val allowedValue = ALLOW_CHARGING.toString()
+        val allowed = read() == allowedValue || (allow() && read() == allowedValue)
         if (!allowed) return false
         if (!delete) return true
         remove()

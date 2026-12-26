@@ -18,10 +18,12 @@ internal fun MainActivity.dashboard(): (HomeState) -> Unit {
     return fun(state: HomeState) {
         val last = previous
         if (last == state) return
-        if (last == null || last.on != state.on || last.allowed != state.allowed || last.prompt != state.prompt)
+        if (last?.on != state.on || last.allowed != state.allowed || last.prompt != state.prompt) {
             renderSwitch(state)
-        if (last == null || last.profile != state.profile || last.canChoose != state.canChoose)
+        }
+        if (last?.profile != state.profile || last.canChoose != state.canChoose) {
             renderOptions(state)
+        }
         renderStatus(last, state)
         previous = state
     }
@@ -130,8 +132,9 @@ private fun MainActivity.statusCard(body: LinearLayout): (HomeState?, HomeState)
         if (currentChanged || voltageChanged) watts.showValue(state.watts)
         if (currentChanged) amps.showValue(state.amps)
         if (voltageChanged) volts.showValue(state.volts)
-        if (previous == null || previous.temp != battery.temp || (previous.percent < 0) != (battery.percent < 0))
+        if (last == null || last.temperatureTenths != state.temperatureTenths) {
             temperature.showValue(state.temperature)
+        }
         if (last?.needsFix != state.needsFix) fix.show(state.needsFix)
     }
 }

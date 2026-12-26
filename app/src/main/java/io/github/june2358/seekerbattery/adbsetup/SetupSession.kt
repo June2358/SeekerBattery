@@ -23,9 +23,7 @@ class SetupSession(private val key: PrivateKey, private val certificate: Certifi
     override fun getDeviceName(): String = "Seeker Battery Setup"
 
     fun pairLocal(port: Int, code: String): Boolean {
-        if (port < 1 || port > 65535 || !code.matches(Regex("[0-9]{6}"))) {
-            return false
-        }
+        if (port !in validPorts || !isPairingCode(code)) return false
         return pair("127.0.0.1", port, code)
     }
 }

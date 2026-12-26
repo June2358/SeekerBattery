@@ -60,11 +60,11 @@ internal fun SetupActivity.setupScreen() {
     }
 }
 
-private fun LinearLayout.step(n: Int, name: String, help: String): LinearLayout = with(context) {
+private fun LinearLayout.step(number: Int, name: String, help: String): LinearLayout = with(context) {
     val row = place(LinearLayout(context))
     row.pad(0, 12)
     val index = TextView(context).apply {
-        text = n.toString()
+        text = number.toString()
         textSize = 15f
         gravity = Gravity.CENTER
         setTextColor(ACCENT)

@@ -10,15 +10,8 @@ import android.widget.SeekBar
 import io.github.june2358.seekerbattery.*
 import io.github.june2358.seekerbattery.charge.*
 
-internal fun MainActivity.chargeSettings() {
-    val profile = protection.profile
-    val box = panel("충전 설정", 8)
-    box.label("최대 모드의 충전 상한", 16, ACCENT, 18, bold = true)
-    box.label("20~100% 범위에서 눈금을 2%p 이상 띄워 주세요.\n선택한 눈금의 위치는 유지됩니다.", 14, top = 6)
-    if (profile.adjusted)
-        box.label("기존 구간이 겹쳐 선택한 상한은 유지하고 눈금 또는 간격을 조정했어요.", 14, WARN, 6)
-    val row = box.place(LinearLayout(this), 12)
-    val fields = profile.stops.mapIndexed { index, level ->
+private fun MainActivity.stopFields(row: LinearLayout, profile: Profile) =
+    profile.stops.mapIndexed { index, level ->
         val params = LinearLayout.LayoutParams(0, dp(50), 1f)
         if (index > 0) params.marginStart = dp(6)
         digits(3).apply {
@@ -33,6 +26,17 @@ internal fun MainActivity.chargeSettings() {
             row.addView(this, params)
         }
     }
+
+internal fun MainActivity.chargeSettings() {
+    val profile = protection.profile
+    val box = panel("충전 설정", 8)
+    box.label("최대 모드의 충전 상한", 16, ACCENT, 18, bold = true)
+    box.label("20~100% 범위에서 눈금을 2%p 이상 띄워 주세요.\n선택한 눈금의 위치는 유지됩니다.", 14, top = 6)
+    if (profile.adjusted) {
+        box.label("기존 구간이 겹쳐 선택한 상한은 유지하고 눈금 또는 간격을 조정했어요.", 14, WARN, 6)
+    }
+    val row = box.place(LinearLayout(this), 12)
+    val fields = stopFields(row, profile)
     val value = box.label("", 16, ACCENT, 20, bold = true)
     val gap = box.place(SeekBar(this), 4).apply {
         min = 1

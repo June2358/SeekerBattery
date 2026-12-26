@@ -13,9 +13,11 @@ class Guard : Service() {
 
     private var registered = false
     private var lastSample: BatterySample? = null
-    internal val log = GuardLog()
+    private val log = GuardLog()
     internal val policy = Policy()
     private val notices by lazy { GuardNotice(this) }
+
+    internal val history get() = log.entries
 
     private val handler = Handler(Looper.getMainLooper())
     private val transition by lazy {
@@ -59,7 +61,7 @@ class Guard : Service() {
     private fun begin(manual: Boolean) {
         if (!canControlCharge) return fail()
         if (!registered) {
-            if (!protection.device.write(0)) return fail()
+            if (!protection.device.write(ALLOW_CHARGING)) return fail()
             registerReceiver(connected, IntentFilter(Intent.ACTION_POWER_CONNECTED), RECEIVER_NOT_EXPORTED)
             registered = true
             log.add("보호 시작 · 설정 0")
@@ -101,7 +103,7 @@ class Guard : Service() {
         if (next == Session.STOPPED) return finishProtection()
         leaveCable(next)
         policy.reset(now(), 0)
-        if (!protection.device.write(0)) return fail()
+        if (!protection.device.write(ALLOW_CHARGING)) return fail()
         log.add("전원 미연결 · 예약 및 배터리 수신 해제")
         updateViews()
     }
@@ -112,41 +114,51 @@ class Guard : Service() {
         if (!watching) return
         handler.removeCallbacks(timer)
         if (!canControlCharge) return fail()
-        val s = event ?: battery()
-        if (s.plug == 0) {
+        val sample = event ?: battery()
+        when {
+            sample.plug != 0 -> checkCharge(sample, refresh)
+            connectionRetries == 0 -> disconnect()
             // Power connection may arrive before the first fresh battery broadcast.
-            if (connectionRetries == 0) return disconnect()
-            connectionRetries--
-            handler.postDelayed(timer, 1000)
-            if (refresh) updateViews()
-            return
+            else -> {
+                connectionRetries--
+                handler.postDelayed(timer, 1_000)
+                if (refresh) updateViews()
+            }
         }
+    }
+
+    private fun checkCharge(sample: BatterySample, refresh: Boolean) {
         connectionRetries = 0
-        val next = session.onBattery(protection.enabled, policy.cable, s)
+        val next = session.onBattery(protection.enabled, policy.cable, sample)
         if (next == Session.STOPPED) return finishProtection()
         val sessionChanged = next != session
         session = next
+        lastSample = sample
 
-        lastSample = s
         val profile = protection.profile
         val cap = if (paused) 0 else profile.cap
-        val key = protection.device.value()
-        if (key < 0) return fail()
-        val ua = if (policy.needsCurrent(s.percent, cap)) {
-            log.reads++
-            currentMicroamps()
-        } else UNKNOWN_CURRENT
+        val setting = protection.device.value()
+        if (setting < 0) return fail()
+        val currentUa = readCurrentIfNeeded(sample.percent, cap)
         val time = now()
-        val previous = policy.status
-        val targetChanged = policy.cable != s.plug || policy.target != cap
+        val previousStatus = policy.status
+        val targetChanged = policy.cable != sample.plug || policy.target != cap
         log.checks++
-        val want = policy.tick(time, s, ua, cap, key, profile.restart)
-        if (paused && want == 1) protection.markManualPending()
-        if (want != key && !protection.device.write(want, key)) return fail()
-        val changed = sessionChanged || targetChanged || want != key || previous != policy.status
-        if (changed) log.decision(s.percent, ua, policy.message, want)
-        scheduleNext(time, s.percent, previous.holds)
+        val requested = policy.tick(time, sample, currentUa, cap, setting, profile.restart)
+        if (paused && requested == STOP_CHARGING) protection.markManualPending()
+        val settingChanged = requested != setting
+        if (settingChanged && !protection.device.write(requested, setting)) return fail()
+
+        val changed = sessionChanged || targetChanged || settingChanged || previousStatus != policy.status
+        if (changed) log.decision(sample.percent, currentUa, policy.message, requested)
+        scheduleNext(time, sample.percent, previousStatus.holds)
         if (changed || refresh) updateViews()
+    }
+
+    private fun readCurrentIfNeeded(level: Int, cap: Int): Int {
+        if (!policy.needsCurrent(level, cap)) return UNKNOWN_CURRENT
+        log.reads++
+        return currentMicroamps()
     }
 
     private fun updateViews() {
