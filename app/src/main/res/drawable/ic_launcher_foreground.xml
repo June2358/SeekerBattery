@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Keep the battery about 48 dp tall inside the launcher's 72 dp viewport. -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.7" android:scaleY="0.7">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M46,19H62V26H70Q77,26 77,33V81Q77,88 70,88H38Q31,88 31,81V33Q31,26 38,26H46Z M59,34L40,60H52L49,80L69,53H56Z" />
+    </group>
+</vector>

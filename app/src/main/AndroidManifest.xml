@@ -12,7 +12,7 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
- <application android:name=".SeekerBattery" android:label="Seeker Battery" android:theme="@style/GuardTheme" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false">
+ <application android:name=".SeekerBattery" android:label="Seeker Battery" android:theme="@style/GuardTheme" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false">
   <service android:name="io.github.june2358.seekerbattery.adbsetup.PairService" android:process=":pair" android:exported="false" android:foregroundServiceType="shortService"/>
   <activity android:name="io.github.june2358.seekerbattery.adbsetup.SetupActivity" android:exported="false" android:process=":setup" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize">
