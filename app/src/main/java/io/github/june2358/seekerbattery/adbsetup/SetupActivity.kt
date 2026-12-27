@@ -81,8 +81,9 @@ class SetupActivity : Activity() {
         if (granted) finish()
     }
 
-    private fun complete(error: String) {
-        toast(if (granted) "설정 완료. 무선 디버깅을 꺼도 됩니다." else "$error 설정 화면에서 다시 시도하세요.")
+    private fun complete(failure: String?) {
+        val error = grantError(failure)
+        toast(if (error == null) "설정 완료. 무선 디버깅을 꺼도 됩니다." else "$error 설정 화면에서 다시 시도하세요.")
         finish()
     }
 

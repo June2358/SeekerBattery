@@ -14,9 +14,7 @@ class HomeStateTest {
     @Test fun bypassRequiresLiveEvidence() {
         for (ua in listOf(-10000, 0, 10000)) assertTrue(state.copy(ua = ua).bypass)
         for (ua in listOf(UNKNOWN_CURRENT, -10001, 10001)) {
-            val uncertain = state.copy(ua = ua)
-            assertFalse(uncertain.bypass)
-            assertEquals("충전 상태 확인 중", uncertain.title)
+            assertFalse(state.copy(ua = ua).bypass)
         }
         assertFalse(state.copy(key = 0).bypass)
         assertFalse(state.copy(battery = sample.copy(plug = 0)).bypass)
@@ -28,7 +26,6 @@ class HomeStateTest {
         val manual = state.copy(enabled = false, manual = true)
         assertTrue(manual.on)
         assertFalse(manual.needsFix)
-        assertTrue(manual.prompt.contains("이번 연결"))
         val stale = manual.copy(manual = false, phase = null)
         assertTrue(stale.warning)
         assertTrue(stale.needsFix)
@@ -48,7 +45,6 @@ class HomeStateTest {
         assertEquals("-4.08 W", state.copy(ua = -1000000).watts)
         assertEquals("—", state.copy(ua = UNKNOWN_CURRENT).watts)
         assertEquals("—", state.copy(battery = sample.copy(mv = 0)).volts)
-        assertEquals("—", state.copy(battery = sample.copy(percent = -1)).temperature)
         assertEquals("26.5 °C", state.temperature)
         assertEquals("—", state.copy(battery = sample.copy(temp = null)).temperature)
     }

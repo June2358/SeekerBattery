@@ -33,7 +33,7 @@ private fun MainActivity.describe(button: RadioButton, title: String, hint: Stri
         }
 }
 
-internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit {
+internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState?, HomeState) -> Unit {
     var dragging = false
     val box = body.place(RadioGroup(this), 11)
     box.background = shape(PANEL, 27)
@@ -47,10 +47,14 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
     val slider = LimitSlider(this)
     box.addView(slider, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(2) })
 
+    fun showMode(profile: Profile) {
+        box.check(if (profile.basic) basic.id else maximum.id)
+    }
+
     fun choose(useBasic: Boolean, index: Int = protection.profile.slot) {
         val profile = protection.profile
         if (!protection.enabled || !canControlCharge) {
-            box.check(if (profile.basic) basic.id else maximum.id)
+            showMode(profile)
             slider.progress = profile.slot
             return
         }
@@ -58,19 +62,18 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
         protection.select(useBasic, profile.stops[index])
     }
 
-    basic.setOnClickListener { choose(true) }
-    maximum.setOnClickListener { choose(false) }
+    basic.setOnClickListener { choose(useBasic = true) }
+    maximum.setOnClickListener { choose(useBasic = false) }
 
-    fun preview(index: Int) {
-        val profile = protection.profile
+    fun preview(profile: Profile, index: Int = profile.slot) {
         val value = profile.stops[index]
         val hint =
             if (profile.gap == Profile.DEFAULT_GAP) "$value%에서 충전을 멈춥니다."
             else "$value%에서 멈추고 ${value - profile.gap}%에서 다시 시작합니다."
         describe(maximum, "최대", hint)
-        slider.stateDescription = "$value%"
-        slider.invalidate()
+        slider.stateDescription = slider.stopLabels[index]
     }
+
     slider.setOnSeekBarChangeListener(
         object : SeekBar.OnSeekBarChangeListener {
             override fun onStartTrackingTouch(bar: SeekBar) {
@@ -79,24 +82,28 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
 
             override fun onProgressChanged(bar: SeekBar, index: Int, user: Boolean) {
                 if (!user || !bar.isEnabled) return
-                preview(index)
-                if (!dragging) choose(false, index)
+                preview(protection.profile, index)
+                if (!dragging) choose(useBasic = false, index = index)
             }
 
             override fun onStopTrackingTouch(bar: SeekBar) {
                 if (!dragging) return
                 dragging = false
-                if (bar.isEnabled && bar.progress != protection.profile.slot)
-                    choose(false, bar.progress)
+                if (bar.isEnabled && bar.progress != protection.profile.slot) {
+                    choose(useBasic = false, index = bar.progress)
+                }
             }
         }
     )
-    return { state ->
+    return { last, state ->
         val enabled = state.canChoose
         val profile = state.profile
-        slider.levels = profile.stops
+        val stops = profile.stops
+        if (last?.profile?.stops != stops) {
+            slider.stopLabels = Array(stops.size) { "${stops[it]}%" }
+        }
         if (!enabled) dragging = false
-        box.check(if (profile.basic) basic.id else maximum.id)
+        showMode(profile)
         basic.isEnabled = enabled
         maximum.isEnabled = enabled
         box.alpha = if (enabled) 1f else 0.4f
@@ -104,14 +111,25 @@ internal fun MainActivity.chargeOptions(body: LinearLayout): (HomeState) -> Unit
         slider.show(!profile.basic)
         if (!dragging) {
             slider.progress = profile.slot
-            preview(profile.slot)
+            preview(profile)
         }
     }
 }
 
 /** Keep the platform's touch, keyboard and accessibility handling. */
 private class LimitSlider(context: Context) : SeekBar(context) {
-    var levels = Profile.defaults
+    var stopLabels = emptyArray<String>()
+        set(value) {
+            field = value
+            max = value.lastIndex
+            invalidate()
+        }
+
+    private val trackY = context.dp(15).toFloat()
+    private val tickRadius = context.dp(4).toFloat()
+    private val labelY = context.dp(43).toFloat()
+    private val thumbRadius = context.dp(10).toFloat()
+    private val innerRadius = context.dp(8).toFloat()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeWidth = context.dp(14).toFloat()
@@ -121,7 +139,6 @@ private class LimitSlider(context: Context) : SeekBar(context) {
 
     init {
         layoutDirection = LAYOUT_DIRECTION_LTR
-        max = levels.lastIndex
         keyProgressIncrement = 1
         contentDescription = "최대 충전량"
         pad(26, 0)
@@ -129,24 +146,27 @@ private class LimitSlider(context: Context) : SeekBar(context) {
 
     override fun onDraw(canvas: Canvas) = with(context) {
         val left = paddingLeft.toFloat()
-        val step = (width - left * 2) / max
-        val y = dp(15).toFloat()
-        val x = left + step * progress
+        val lastIndex = stopLabels.lastIndex
+        if (lastIndex < 1) return@with
+        val step = (width - left * 2) / lastIndex
+        val selected = progress
+        val thumbX = left + step * selected
         val blue = 0xff397bf8.toInt()
         paint.color = if (isEnabled) themeColor(0xffe4e4e9, 0xff41424b) else themeColor(0xfff2f2f5, 0xff303036)
-        canvas.drawLine(left, y, left + step * max, y, paint)
+        canvas.drawLine(left, trackY, left + step * lastIndex, trackY, paint)
         paint.color = if (isEnabled) blue else themeColor(0xffdedee2, 0xff43434a)
-        if (progress > 0) canvas.drawLine(left, y, x, y, paint)
-        levels.forEachIndexed { index, level ->
+        if (selected > 0) canvas.drawLine(left, trackY, thumbX, trackY, paint)
+        val labelColor = MUTE
+        stopLabels.forEachIndexed { index, label ->
             val center = left + index * step
-            paint.color = if (index < progress) Color.WHITE else 0xffa5a7ad.toInt()
-            canvas.drawCircle(center, y, dp(4).toFloat(), paint)
-            paint.color = MUTE
-            canvas.drawText("$level%", center, dp(43).toFloat(), paint)
+            paint.color = if (index < selected) Color.WHITE else 0xffa5a7ad.toInt()
+            canvas.drawCircle(center, trackY, tickRadius, paint)
+            paint.color = labelColor
+            canvas.drawText(label, center, labelY, paint)
         }
         paint.color = if (isEnabled) blue else themeColor(0xffdedee2, 0xff606066)
-        canvas.drawCircle(x, y, dp(10).toFloat(), paint)
+        canvas.drawCircle(thumbX, trackY, thumbRadius, paint)
         paint.color = PANEL
-        canvas.drawCircle(x, y, dp(8).toFloat(), paint)
+        canvas.drawCircle(thumbX, trackY, innerRadius, paint)
     }
 }

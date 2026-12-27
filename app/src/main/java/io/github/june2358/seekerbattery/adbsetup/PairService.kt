@@ -74,12 +74,12 @@ class PairService : Service() {
         pairing.start(ports, code)
     }
 
-    private fun finish(error: String) {
+    private fun finish(failure: String?) {
         if (ended) return
         ended = true
-        val success = granted
-        if (success) sendBroadcast(Intent(COMPLETE).setPackage(packageName))
-        notices.finish(success, error)
+        val error = grantError(failure)
+        if (error == null) sendBroadcast(Intent(COMPLETE).setPackage(packageName))
+        notices.finish(error)
         stopSelf()
     }
 

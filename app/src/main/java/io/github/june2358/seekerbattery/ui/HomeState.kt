@@ -18,16 +18,12 @@ internal data class HomeState(
     val battery: BatterySample,
     val ua: Int,
 ) {
-    private val running get() = phase != null
-    val on get() = enabled || running
-    val canChoose get() = enabled && allowed
-    private val leftover get() = !on && key == 1
-
-    val needsFix get() = allowed && (error.isNotEmpty() || (!running && (on || key == 1)))
-
-    val bypass get() = phase?.holds == true && key == 1 && battery.plug > 0 && battery.stable(ua)
-
-    val warning get() = phase == FALLBACK || leftover
+    val on = enabled || phase != null
+    val canChoose = enabled && allowed
+    private val leftover = !on && key == STOP_CHARGING
+    val needsFix = allowed && (error.isNotEmpty() || (enabled && phase == null) || leftover)
+    val bypass = phase?.holds == true && key == STOP_CHARGING && battery.plug > 0 && battery.stable(ua)
+    val warning = phase == FALLBACK || leftover
 
     val prompt get() = when {
         !supported -> "이 앱은 Solana Seeker 전용입니다."
@@ -59,8 +55,8 @@ internal data class HomeState(
 
     val volts get() = if (battery.mv <= 0) "—" else "%.3f V".format(Locale.US, battery.mv / 1000.0)
 
-    val temperature get() = if (battery.percent < 0 || battery.temp == null) "—"
-        else "%.1f °C".format(Locale.US, battery.temp / 10.0)
+    val temperatureTenths get() = if (battery.percent < 0) null else battery.temp
+    val temperature get() = temperatureTenths?.let { "%.1f °C".format(Locale.US, it / 10.0) } ?: "—"
 
     val watts
         get(): String {
@@ -71,16 +67,17 @@ internal data class HomeState(
 }
 
 internal fun MainActivity.snapshot(battery: BatterySample): HomeState {
-    val guard = protection.active
+    val controller = protection
+    val guard = controller.active
     return HomeState(
-        profile = protection.profile,
-        enabled = protection.enabled,
+        profile = controller.profile,
+        enabled = controller.enabled,
         allowed = canControlCharge,
         supported = isSeeker,
         manual = guard?.paused == true,
         phase = guard?.policy?.status,
-        key = protection.device.value(),
-        error = protection.error.orEmpty(),
+        key = controller.device.value(),
+        error = controller.error.orEmpty(),
         battery = battery,
         ua = if (battery.status == 0 && battery.percent < 0) UNKNOWN_CURRENT else currentMicroamps(),
     )

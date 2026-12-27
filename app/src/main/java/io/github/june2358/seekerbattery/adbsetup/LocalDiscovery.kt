@@ -8,6 +8,18 @@ import io.github.june2358.seekerbattery.requireService
 import java.net.NetworkInterface
 import java.net.SocketException
 
+private fun NsdServiceInfo.localPort(): Int {
+    if (port !in validPorts) return 0
+    val local = hostAddresses.any { address ->
+        try {
+            NetworkInterface.getByInetAddress(address) != null
+        } catch (_: SocketException) {
+            false
+        }
+    }
+    return if (local) port else 0
+}
+
 /** Discovery and resolution both run on the main executor. Only local ports leave this class. */
 internal class LocalDiscovery(
     context: Context,
@@ -94,14 +106,7 @@ internal class LocalDiscovery(
 
                 override fun onServiceUpdated(result: NsdServiceInfo) {
                     if (closed || subscriptions[id] !== this) return
-                    val local = result.port in 1..65535 && result.hostAddresses.any { address ->
-                        try {
-                            NetworkInterface.getByInetAddress(address) != null
-                        } catch (_: SocketException) {
-                            false
-                        }
-                    }
-                    setPort(id, if (local) result.port else 0)
+                    setPort(id, result.localPort())
                 }
             }
             subscriptions[id] = callback

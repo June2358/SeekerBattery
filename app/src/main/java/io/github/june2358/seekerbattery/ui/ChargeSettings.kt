@@ -10,15 +10,8 @@ import android.widget.SeekBar
 import io.github.june2358.seekerbattery.*
 import io.github.june2358.seekerbattery.charge.*
 
-internal fun MainActivity.chargeSettings() {
-    val profile = protection.profile
-    val box = panel("충전 설정", 8)
-    box.label("최대 모드의 충전 상한", 16, ACCENT, 18, bold = true)
-    box.label("20~100% 범위에서 눈금을 2%p 이상 띄워 주세요.\n선택한 눈금의 위치는 유지됩니다.", 14, top = 6)
-    if (profile.adjusted)
-        box.label("기존 구간이 겹쳐 선택한 상한은 유지하고 눈금 또는 간격을 조정했어요.", 14, WARN, 6)
-    val row = box.place(LinearLayout(this), 12)
-    val fields = profile.stops.mapIndexed { index, level ->
+private fun MainActivity.stopFields(row: LinearLayout, profile: Profile) =
+    profile.stops.mapIndexed { index, level ->
         val params = LinearLayout.LayoutParams(0, dp(50), 1f)
         if (index > 0) params.marginStart = dp(6)
         digits(3).apply {
@@ -33,6 +26,17 @@ internal fun MainActivity.chargeSettings() {
             row.addView(this, params)
         }
     }
+
+internal fun MainActivity.chargeSettings() {
+    val profile = protection.profile
+    val box = panel("충전 설정", 8)
+    box.label("최대 모드의 충전 상한", 16, ACCENT, 18, bold = true)
+    box.label("20~100% 범위에서 눈금을 2%p 이상 띄워 주세요.\n선택한 눈금의 위치는 유지됩니다.", 14, top = 6)
+    if (profile.adjusted) {
+        box.label("기존 구간이 겹쳐 선택한 상한은 유지하고 눈금 또는 간격을 조정했어요.", 14, WARN, 6)
+    }
+    val row = box.place(LinearLayout(this), 12)
+    val fields = stopFields(row, profile)
     val value = box.label("", 16, ACCENT, 20, bold = true)
     val gap = box.place(SeekBar(this), 4).apply {
         min = 1
@@ -47,7 +51,18 @@ internal fun MainActivity.chargeSettings() {
 
     var levels = profile.stops
     var requestedGap = profile.gap
-    fun preview() {
+    fun showGap(distance: Int) {
+        val limit = gap.max
+        val stop = levels[profile.slot]
+        value.showValue(
+            if (limit == 1) "재충전 간격   1%p (고정)"
+            else "재충전 간격   $distance%p  ·  최대 $limit%p"
+        )
+        gap.stateDescription = "$distance%포인트, 최대 $limit%포인트"
+        hint.showValue("선택한 칸 기준으로 $stop%에서 충전을 멈추고 ${stop - distance}%에서 다시 시작합니다.")
+    }
+
+    fun updateStops() {
         val limit = Profile.maxGap(levels)
         error.show(false)
         gap.isEnabled = limit > 1
@@ -59,14 +74,7 @@ internal fun MainActivity.chargeSettings() {
         }
         gap.max = limit
         gap.progress = requestedGap.coerceAtMost(limit)
-        val distance = gap.progress
-        val stop = levels[profile.slot]
-        value.showValue(
-            if (limit == 1) "재충전 간격   1%p (고정)"
-            else "재충전 간격   $distance%p  ·  최대 $limit%p"
-        )
-        gap.stateDescription = "$distance%포인트, 최대 $limit%포인트"
-        hint.showValue("선택한 칸 기준으로 $stop%에서 충전을 멈추고 ${stop - distance}%에서 다시 시작합니다.")
+        showGap(gap.progress)
     }
 
     val watcher = object : TextWatcher {
@@ -74,7 +82,7 @@ internal fun MainActivity.chargeSettings() {
         override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
         override fun afterTextChanged(s: Editable) {
             levels = fields.map { it.text.toString().toIntOrNull() ?: -1 }
-            preview()
+            updateStops()
         }
     }
     fields.forEach { it.addTextChangedListener(watcher) }
@@ -84,10 +92,10 @@ internal fun MainActivity.chargeSettings() {
         override fun onProgressChanged(bar: SeekBar, progress: Int, user: Boolean) {
             if (!user) return
             requestedGap = progress
-            preview()
+            showGap(progress)
         }
     })
-    preview()
+    updateStops()
 
     val dialog = panelDialog(box) {
         setPositiveButton("저장", null)
@@ -103,7 +111,7 @@ internal fun MainActivity.chargeSettings() {
             field.addTextChangedListener(watcher)
         }
         requestedGap = Profile.DEFAULT_GAP
-        preview()
+        updateStops()
     }
     dialog.getButton(BUTTON_POSITIVE).setOnClickListener {
         if (gap.progress !in 1..Profile.maxGap(levels)) return@setOnClickListener error.show(true)

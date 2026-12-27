@@ -7,7 +7,7 @@ internal fun Policy.nextCheck(now: Long, level: Int): Int {
     val age = now - since
     return when {
         cable <= 0 || failed -> 0
-        holding && badSince >= 0 -> 5
+        verifying -> 5
         holding -> if (age < Policy.VERIFY_SECONDS) Policy.VERIFY_SECONDS - age.toInt() else 180
         level !in 0..100 -> 30
         level < target -> 0
@@ -20,6 +20,7 @@ internal fun Policy.nextCheck(now: Long, level: Int): Int {
 
 internal fun Policy.needsWakeLock(now: Long, level: Int) = when {
     failed || cable <= 0 -> false
-    holding -> badSince >= 0 || (now - since < Policy.VERIFY_SECONDS && status != Policy.Status.STABLE)
+    verifying -> true
+    holding -> status != Policy.Status.STABLE && now - since < Policy.VERIFY_SECONDS
     else -> level >= target && now - since < 18
 }

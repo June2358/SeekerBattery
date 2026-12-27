@@ -10,11 +10,7 @@ class ChargeDeviceTest {
         val accepted: Boolean = true,
     ) : ChargeSetting {
         var deleted = false
-        var reads = 0
-        override fun read(): String? {
-            reads++
-            return value
-        }
+        override fun read() = value
         override fun allow(): Boolean {
             if (writable && accepted) value = "0"
             return accepted
@@ -35,7 +31,6 @@ class ChargeDeviceTest {
         assertNull(held.value)
         val allowed = Setting("0", accepted = false)
         assertTrue(allowed.restore(false))
-        assertEquals(1, allowed.reads)
         assertTrue(allowed.restore(true))
     }
 

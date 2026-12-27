@@ -21,6 +21,7 @@ internal class Policy {
     companion object {
         const val SETTLE_SECONDS = 5
         const val VERIFY_SECONDS = 10
+        private const val SUSPECT_SECONDS = 20
     }
 
     enum class Status(val text: String, val holds: Boolean = false) {
@@ -46,19 +47,18 @@ internal class Policy {
         private set
     var since = 0L
         private set
-    var badSince = -1L
-        private set
+    private var suspectSinceSeconds = 0L
     private var retries = 0
 
     val message get() = if (status == Status.LIMIT) "충전 상한 $target%" else status.text
     val holding get() = status.holds
+    val verifying get() = status == Status.VERIFY
     val failed get() = retries > 2
 
     fun reset(now: Long, plug: Int, cap: Int = -1) {
         cable = plug
         target = cap
         since = now
-        badSince = -1
         retries = 0
         status = if (plug == 0) Status.WAITING else Status.CHECKING
     }
@@ -68,8 +68,8 @@ internal class Policy {
         val charging = battery.charging(ua)
         // Editing a limit on the same cable must not restart an ongoing safety check.
         if (cap != target && battery.plug == cable && battery.canPause && !failed) {
-            val keepHold = holding && key == 1 && level >= cap
-            val keepCharge = !holding && key == 0 && target > 0 && cap > 0 && (level < cap || charging)
+            val keepHold = holding && key == STOP_CHARGING && level >= cap
+            val keepCharge = !holding && key == ALLOW_CHARGING && target > 0 && cap > 0 && (level < cap || charging)
             if (keepHold || keepCharge) target = cap
         }
         status = when {
@@ -77,44 +77,39 @@ internal class Policy {
                 reset(now, battery.plug, cap)
                 if (cable != 0 && level in 0 until cap) Status.LIMIT else status
             }
-            cable == 0 || level !in 0..100 -> {
-                badSince = -1
-                if (cable == 0) Status.WAITING else Status.LEVEL
-            }
+            cable == 0 -> Status.WAITING
+            level !in 0..100 -> Status.LEVEL
             failed -> Status.FALLBACK
             holding -> verify(now, battery, ua, key, gap)
-            key != 0 -> {
+            key != ALLOW_CHARGING -> {
                 since = now
                 Status.RESTORE
             }
             level < cap -> Status.LIMIT
             charging && now - since >= SETTLE_SECONDS -> {
                 since = now
-                badSince = -1
                 Status.STOP
             }
             now - since > 45 -> Status.SLOW
             else -> Status.CHECKING
         }
-        return if (holding) 1 else 0
+        return if (holding) STOP_CHARGING else ALLOW_CHARGING
     }
 
     private fun verify(now: Long, battery: BatterySample, ua: Int, key: Int, gap: Int): Status {
         if (battery.percent <= target - gap) {
             since = now
-            badSince = -1
             retries = 0
             return Status.RESUME
         }
-        val suspect = key != 1 || (ua != UNKNOWN_CURRENT && ua !in -100_000..100_000)
+        val suspect = key != STOP_CHARGING || (ua != UNKNOWN_CURRENT && ua !in -100_000..100_000)
         if (!suspect || now - since < VERIFY_SECONDS) {
-            badSince = -1
             return if (battery.stable(ua)) Status.STABLE else Status.STOP
         }
-        if (badSince < 0) badSince = now
-        if (now - badSince < 20) return Status.VERIFY
+        // Only consecutive VERIFY samples share a deadline.
+        if (!verifying) suspectSinceSeconds = now
+        if (now - suspectSinceSeconds < SUSPECT_SECONDS) return Status.VERIFY
         since = now
-        badSince = -1
         retries++
         return if (failed) Status.FALLBACK else Status.RETRY
     }

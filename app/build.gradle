@@ -1,25 +1,57 @@
-plugins { alias(libs.plugins.application); alias(libs.plugins.kotlinAndroid) }
+plugins {
+    alias(libs.plugins.application)
+    alias(libs.plugins.kotlinAndroid)
+}
+
+def enableR8 = providers.gradleProperty('enableR8').getOrElse('true').toBoolean()
 
 android {
-    kotlinOptions { jvmTarget = "1.8" }
-    namespace 'io.github.june2358.seekerbattery'
-    compileSdk 35
-    buildToolsVersion "35.0.0"
+    namespace = 'io.github.june2358.seekerbattery'
+    compileSdk = 35
+    buildToolsVersion = '35.0.0'
+
+    defaultConfig {
+        applicationId = 'io.github.june2358.seekerbattery'
+        minSdk = 35
+        targetSdk = 35
+        versionCode = 2
+        versionName = '1.0.1'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = enableR8
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
     buildFeatures { buildConfig = true }
+
     packaging {
         dex.useLegacyPackaging = !project.hasProperty("uncompressedDex")
         resources.excludes += ['META-INF/versions/*/OSGI-INF/MANIFEST.MF', 'META-INF/DEPENDENCIES']
         jniLibs.useLegacyPackaging = true
     }
-    defaultConfig {
-        applicationId 'io.github.june2358.seekerbattery'
-        minSdk 35
-        ndk { abiFilters 'arm64-v8a' }
-        targetSdk 35
-        versionCode 1
-        versionName '1.0.0'
+}
+
+if (enableR8) {
+    androidComponents.onVariants(androidComponents.selector().withBuildType('release')) { variant ->
+        variant.packaging.resources.excludes.add('org/bouncycastle/pqc/crypto/picnic/lowmcL*.bin.properties')
     }
 }
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 dependencies {
     implementation libs.adb
     implementation libs.pkix

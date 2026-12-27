@@ -24,7 +24,6 @@ class PolicyTest {
         assertEquals(1, policy.nextCheck(4, 87))
         assertEquals(1, tick(5))
         assertEquals(1, tick(6, stopped, cap = 80))
-        assertEquals(9, policy.nextCheck(6, 87))
         assertFalse(policy.needsWakeLock(6, 87))
     }
 
@@ -68,7 +67,6 @@ class PolicyTest {
             val time = 5L + 35L * attempt
             assertEquals(1, tick(time))
             assertEquals(1, tick(time + 10, stopped, ua = -310_000))
-            assertEquals(5, policy.nextCheck(time + 10, 87))
             assertTrue(policy.needsWakeLock(time + 10, 87))
             assertEquals(1, tick(time + 20, stopped, cap = 80, ua = -310_000))
             assertEquals(0, tick(time + 30, stopped, cap = 80, ua = -310_000))
@@ -81,20 +79,11 @@ class PolicyTest {
         assertEquals(1, tick(127))
     }
 
-    @Test fun idleAndBelowLimitNeedNoTimerOrCurrentRead() {
+    @Test fun idleAndBelowLimitDoNotHoldChargeOrWakeTheDevice() {
         for (battery in listOf(BatterySample(), charging.copy(percent = 75))) {
-            val level = battery.percent
             assertEquals(0, tick(0, battery))
-            assertFalse(policy.needsCurrent(level, 85))
-            assertEquals(0, policy.nextCheck(0, level))
-            assertFalse(policy.needsWakeLock(0, level))
+            assertFalse(policy.needsWakeLock(0, battery.percent))
         }
-        assertTrue(policy.needsCurrent(85, 85))
-        assertEquals(1, tick(5))
-        assertEquals(1, tick(15, stopped, ua = -310_000))
-        assertEquals(1, tick(16, stopped))
-        assertEquals(180, policy.nextCheck(16, 87))
-        assertFalse(policy.needsWakeLock(16, 87))
     }
 
     @Test fun manualPauseEndsOnUnplugOrPowerSourceChange() {

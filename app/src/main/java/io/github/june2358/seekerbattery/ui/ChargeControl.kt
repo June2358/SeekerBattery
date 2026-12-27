@@ -42,15 +42,17 @@ internal fun MainActivity.control() {
     val reason = pause.label("", 14, WARN, 5, bold = true)
     reason.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     fun update(sample: BatterySample) {
-        pause.isEnabled = sample.canPause
-        title.setTextColor(if (sample.canPause) ACCENT else MUTE)
+        val canPause = sample.canPause
+        pause.isEnabled = canPause
+        val titleColor = if (canPause) ACCENT else MUTE
+        if (title.currentTextColor != titleColor) title.setTextColor(titleColor)
         val hint = when {
-            sample.canPause -> ""
+            canPause -> ""
             sample.plug <= 0 -> "충전기를 연결해 주세요."
             else -> "배터리 잔량을 확인하고 있어요."
         }
         reason.showValue(hint)
-        reason.show(hint.isNotEmpty())
+        reason.show(!canPause)
         current.showValue("현재 설정값   ${protection.device.raw()}")
     }
     updateControl = ::update

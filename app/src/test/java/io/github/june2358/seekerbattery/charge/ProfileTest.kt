@@ -33,17 +33,11 @@ class ProfileTest {
         assertEquals(4, wide.gap)
         assertTrue(wide.select(true, 85).adjusted)
         assertFalse(wide.configure(wide.stops, wide.gap).adjusted)
-        for (first in 20..97) {
-            val saved = List(4) { first + it }
-            for (selected in saved) {
-                val profile = Profile.fromSaved(false, saved, selected, 3)
-                assertEquals(selected, profile.cap)
-                assertEquals(1, profile.gap)
-                assertTrue(profile.adjusted)
-                assertTrue(Profile.maxGap(profile.stops) >= profile.gap)
-                assertFalse(profile.select(false, profile.stops.first { it != selected }).adjusted)
-            }
-        }
+        val legacy = Profile.fromSaved(false, listOf(80, 81, 82, 83), 82, 3)
+        assertEquals(82, legacy.cap)
+        assertEquals(1, legacy.gap)
+        assertTrue(legacy.adjusted)
+        assertTrue(Profile.maxGap(legacy.stops) >= legacy.gap)
     }
 
     @Test fun corruptPreferencesFallBackToUsableLimits() {

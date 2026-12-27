@@ -40,6 +40,9 @@ internal data class Profile(
     companion object {
         const val DEFAULT_GAP = 2
         private const val MAX_GAP = 10
+        private const val MIN_STOP = 20
+        private const val MAX_STOP = 100
+        private const val MIN_SPACING = 2
         val defaults = listOf(80, 85, 90, 95)
 
         // A restart must be strictly above the preceding stop.
@@ -48,7 +51,7 @@ internal data class Profile(
         private fun gapLimit(distance: Int) = (distance - 1).coerceIn(0, MAX_GAP)
 
         private fun spacing(stops: List<Int>): Int {
-            if (stops.size != defaults.size || stops.any { it !in 20..100 }) return 0
+            if (stops.size != defaults.size || stops.any { it !in MIN_STOP..MAX_STOP }) return 0
             return (1..stops.lastIndex).minOf { stops[it] - stops[it - 1] }
         }
 
@@ -63,14 +66,15 @@ internal data class Profile(
         )
 
         fun fromSaved(basic: Boolean, saved: List<Int>, selected: Int, gap: Int): Profile {
-            val spacing = spacing(saved)
-            val stops = if (spacing <= 0) defaults else saved
+            val distance = spacing(saved)
+            val invalidStops = distance <= 0
+            val stops = if (invalidStops) defaults else saved
             val index = stops.indexOf(selected).coerceAtLeast(0)
-            if (spacing == 1) return repair(basic, stops, index)
-            val limit = if (spacing <= 0) maxGap(defaults) else gapLimit(spacing)
+            if (distance in 1 until MIN_SPACING) return repair(basic, stops, index)
+            val limit = if (invalidStops) maxGap(defaults) else gapLimit(distance)
             val validGap = if (gap in 1..MAX_GAP) gap else DEFAULT_GAP
             val effective = validGap.coerceAtMost(limit)
-            return Profile(basic, stops, index, effective, spacing <= 0 || effective != gap)
+            return Profile(basic, stops, index, effective, invalidStops || effective != gap)
         }
 
         private fun repair(basic: Boolean, saved: List<Int>, index: Int): Profile {
@@ -78,12 +82,14 @@ internal data class Profile(
             val stops = saved.toMutableList()
             val anchor = stops[index]
             val last = stops.lastIndex
-            val slot = index.coerceIn(last - (100 - anchor) / 2, (anchor - 20) / 2)
+            val slotsBefore = (anchor - MIN_STOP) / MIN_SPACING
+            val slotsAfter = (MAX_STOP - anchor) / MIN_SPACING
+            val slot = index.coerceIn(last - slotsAfter, slotsBefore)
             stops[slot] = anchor
             for (i in slot - 1 downTo 0)
-                stops[i] = stops[i].coerceIn(20 + 2 * i, stops[i + 1] - 2)
+                stops[i] = stops[i].coerceIn(MIN_STOP + MIN_SPACING * i, stops[i + 1] - MIN_SPACING)
             for (i in slot + 1..last)
-                stops[i] = stops[i].coerceIn(stops[i - 1] + 2, 100 - 2 * (last - i))
+                stops[i] = stops[i].coerceIn(stops[i - 1] + MIN_SPACING, MAX_STOP - MIN_SPACING * (last - i))
             return Profile(basic, stops, slot, gap = 1, adjusted = true)
         }
     }
